@@ -14,28 +14,33 @@ def encode_image_to_base64(image_bytes: bytes) -> str:
 def compress_image(image_bytes: bytes, max_size_mb: float = 4.5) -> tuple[bytes, str]:
     max_bytes = int(max_size_mb * 1024 * 1024)
 
-    if len(image_bytes) <= max_bytes:
-        return image_bytes, "image/jpeg"
-
     img = Image.open(io.BytesIO(image_bytes))
 
     if img.mode in ("RGBA", "P"):
         img = img.convert("RGB")
 
-    quality = 85
-    while quality >= 30:
+    # Step 1: Resize if resolution is too high (camera photos are often 4000x3000+)
+    max_dimension = 2048
+    if max(img.size) > max_dimension:
+        img.thumbnail((max_dimension, max_dimension), Image.LANCZOS)
+
+    # Step 2: Try compressing with decreasing quality
+    for quality in range(85, 25, -10):
         buffer = io.BytesIO()
         img.save(buffer, format="JPEG", quality=quality)
         compressed_bytes = buffer.getvalue()
         if len(compressed_bytes) <= max_bytes:
             return compressed_bytes, "image/jpeg"
-        quality -= 10
 
-    width, height = img.size
-    img = img.resize((width // 2, height // 2), Image.LANCZOS)
-    buffer = io.BytesIO()
-    img.save(buffer, format="JPEG", quality=75)
-    return buffer.getvalue(), "image/jpeg"
+    # Step 3: If still too large, resize further
+    while True:
+        width, height = img.size
+        img = img.resize((width // 2, height // 2), Image.LANCZOS)
+        buffer = io.BytesIO()
+        img.save(buffer, format="JPEG", quality=60)
+        compressed_bytes = buffer.getvalue()
+        if len(compressed_bytes) <= max_bytes or max(img.size) < 256:
+            return compressed_bytes, "image/jpeg"
 
 
 def generate_flashcards(image_bytes: bytes, image_media_type: str = "image/jpeg") -> FlashcardSet:
