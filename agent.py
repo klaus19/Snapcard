@@ -83,7 +83,7 @@ Respond ONLY with this exact JSON format:
 }"""
 
     message = client.messages.create(
-        model="claude-sonnet-4-6",
+        model="claude-3-haiku-20240307",
         max_tokens=2000,
         system=system_prompt,
         messages=[
